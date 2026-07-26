@@ -1,0 +1,35 @@
+subinfo_fields:
+  - {name: subject_id, type: int, constraints: {min: 101, max: 999, digits: 3}}
+subinfo_mapping: {subject_id: Participant ID}
+window: {size: [1280, 800], units: deg, screen: 0, bg_color: white, fullscreen: false, monitor_width_cm: 35.5, monitor_distance_cm: 57}
+task:
+  task_name: Gaze Cueing Task
+  save_path: ./outputs/web
+  language: English
+  total_blocks: 2
+  total_trials: 54
+  trial_per_block: 27
+  conditions: [congruent_soa100, incongruent_soa100, congruent_soa300, incongruent_soa300, congruent_soa700, incongruent_soa700]
+  key_list: [h, space]
+  seed_mode: same_across_sub
+  delta: 0.0
+  random_seed: 73073
+  scored_repetitions_per_cell: 2
+  compact_scored: false
+  phase_order: [instruction, fixation, face_preview, gaze_cue, target, feedback, practice_summary, good_bye]
+timing: {fixation_duration: 0.675, face_preview_duration: 0.9, response_window: 3.8, feedback_duration: 0.675}
+stimuli:
+  instruction: {type: text, font: Arial, text: "Keep your eyes on the center of the face.\nA letter T or L will appear on the left or right.\nThe eyes do not predict where the letter will appear.\n\nH = T     SPACE = L\n\nRespond quickly and accurately. Press SPACE to begin practice.", color: black, height: 0.62, wrapWidth: 24, pos: [0, 0]}
+  fixation: {type: text, font: Arial, text: "*", color: black, height: 0.7, pos: [0, 0]}
+  face_blank: {type: image, image: assets/face_blank.png, size: [6.8, 6.8], units: deg, pos: [0, 0]}
+  face_left: {type: image, image: assets/face_left.png, size: [6.8, 6.8], units: deg, pos: [0, 0]}
+  face_right: {type: image, image: assets/face_right.png, size: [6.8, 6.8], units: deg, pos: [0, 0]}
+  target: {type: text, font: "Courier New", text: T, color: black, height: 1.3, pos: [-6, 0]}
+  feedback_correct: {type: text, font: Arial, text: "+", color: black, height: 1.0, pos: [0, 0]}
+  feedback_incorrect: {type: text, font: Arial, text: "-", color: black, height: 1.0, pos: [0, 0]}
+  practice_summary: {type: text, font: Arial, text: "Practice complete.\n\nKeep looking at the center. Ignore gaze direction.\nH = T, SPACE = L.\nPress SPACE to begin the task.", color: black, height: 0.62, wrapWidth: 22, pos: [0, 0]}
+  good_bye: {type: text, font: Arial, text: "Task complete\n\nOverall accuracy: {accuracy}\nT accuracy: {t_accuracy}\nL accuracy: {l_accuracy}\nCueing effect at 100 ms: {effect100} ms\nCueing effect at 300 ms: {effect300} ms\nCueing effect at 700 ms: {effect700} ms\n\nPress SPACE to exit.", color: black, height: 0.58, wrapWidth: 25, pos: [0, 0]}
+triggers:
+  map: {experiment_start: 1, block_start: 10, fixation: 20, face_preview: 21, gaze_left_100: 30, gaze_right_100: 31, gaze_left_300: 32, gaze_right_300: 33, gaze_left_700: 34, gaze_right_700: 35, target_congruent_left: 40, target_congruent_right: 41, target_incongruent_left: 42, target_incongruent_right: 43, response_t: 50, response_l: 51, timeout: 52, feedback: 60, block_end: 90, experiment_end: 99}
+  driver: {type: browser_event}
+  policy: {strict: false}

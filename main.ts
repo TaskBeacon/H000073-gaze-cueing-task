@@ -1,0 +1,129 @@
+import {
+  StimBank,
+  SubInfo,
+  TaskSettings,
+  TrialBuilder,
+  mountTaskApp,
+  next_trial_id,
+  parsePsyflowConfig,
+  reset_trial_counter,
+  set_trial_context,
+  type CompiledTrial,
+  type ReducedTrialRow
+} from "psyflow-web";
+import { runTrial } from "./src/run_trial";
+import { plans, summary, type TrialPlan } from "./src/utils";
+
+type Settings = TaskSettings & Record<string, unknown>;
+const TASK_ID = "H000073-gaze-cueing-task";
+
+async function loadTask() {
+  const response = await fetch(
+    new URL("./config/config.yaml", import.meta.url)
+  );
+  if (!response.ok) throw new Error("Failed to load gaze cueing config");
+  return parsePsyflowConfig(await response.text(), import.meta.url);
+}
+
+function waitScreen(
+  stimBank: StimBank,
+  id: string,
+  stimId: string,
+  index: number,
+  values?: (rows: ReducedTrialRow[]) => Record<string, unknown>
+): CompiledTrial {
+  const trial = new TrialBuilder({
+    trial_id: id,
+    block_id: id,
+    trial_index: index,
+    condition: id
+  });
+  const unit = trial.unit(id).addStim(
+    values
+      ? (_snapshot, runtime) =>
+          stimBank.get_and_format(stimId, values(runtime.getReducedRows()))
+      : stimBank.get(stimId)
+  );
+  set_trial_context(unit, {
+    trial_id: id,
+    phase: id,
+    valid_keys: ["space"],
+    block_id: id,
+    condition_id: id,
+    task_factors: { stage: id },
+    stim_id: stimId
+  });
+  unit.waitAndContinue({ keys: ["space"] });
+  return trial.build();
+}
+
+function compileTrial(
+  settings: Settings,
+  stimBank: StimBank,
+  plan: TrialPlan,
+  blockId: string
+) {
+  const trial = new TrialBuilder({
+    trial_id: next_trial_id(),
+    block_id: blockId,
+    trial_index: plan.trial_index_in_block,
+    condition: plan.condition
+  });
+  runTrial(trial, plan, { settings, stimBank });
+  return trial.build();
+}
+
+function buildTrials(settings: Settings, stimBank: StimBank) {
+  reset_trial_counter();
+  const seed = Number(settings.random_seed ?? 73073);
+  const practice = plans({ practice: true, seed });
+  const scored = plans({
+    practice: false,
+    seed,
+    repetitionsPerCell: Number(settings.scored_repetitions_per_cell ?? 2),
+    compactScored: Boolean(settings.compact_scored)
+  });
+  const trials = [
+    waitScreen(stimBank, "instruction", "instruction", -2),
+    ...practice.map((plan) =>
+      compileTrial(settings, stimBank, plan, "practice")
+    ),
+    waitScreen(stimBank, "practice_summary", "practice_summary", -1),
+    ...scored.map((plan) => compileTrial(settings, stimBank, plan, "scored"))
+  ];
+  trials.push(
+    waitScreen(stimBank, "good_bye", "good_bye", 9999, (rows) => {
+      const result = summary(rows);
+      const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+      return {
+        accuracy: percent(result.accuracy),
+        t_accuracy: percent(result.letter_t_accuracy),
+        l_accuracy: percent(result.letter_l_accuracy),
+        effect100: result.cueing_effect_100_ms.toFixed(0),
+        effect300: result.cueing_effect_300_ms.toFixed(0),
+        effect700: result.cueing_effect_700_ms.toFixed(0)
+      };
+    })
+  );
+  return trials;
+}
+
+export async function main(root: HTMLElement) {
+  const parsed = await loadTask();
+  const settings = TaskSettings.from_dict(parsed.task_config) as Settings;
+  settings.triggers = parsed.trigger_config;
+  const stimBank = new StimBank(parsed.stim_config);
+  return mountTaskApp({
+    root,
+    task_id: TASK_ID,
+    task_name: "Gaze Cueing Task",
+    task_description:
+      "Browser companion for canonical T000073 gaze cueing.",
+    settings,
+    subInfo: new SubInfo(parsed.subform_config),
+    stimBank,
+    buildTrials: () => buildTrials(settings, stimBank)
+  });
+}
+
+export default main;

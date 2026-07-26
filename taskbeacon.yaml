@@ -1,0 +1,16 @@
+id: H000073
+slug: gaze-cueing-task
+title: Gaze Cueing Task
+acquisition: behavior
+variant: html
+cognitive_domain: [social-attention, visuospatial-attention, gaze-processing]
+maturity: draft
+version: {release_tag: v0.1.0}
+contracts: {taps: v0.2.0}
+runtime: {profile: web}
+evidence:
+  - https://doi.org/10.3758/BF03208827
+  - https://doi.org/10.1080/135062899394920
+  - https://doi.org/10.1037/0033-2909.133.4.694
+  - https://doi.org/10.1111/1467-9280.00367
+maintainer: [TaskBeacon]
