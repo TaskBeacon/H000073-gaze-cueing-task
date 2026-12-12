@@ -1,10 +1,10 @@
 subinfo_fields:
   - {name: subject_id, type: int, constraints: {min: 101, max: 999, digits: 3}}
-subinfo_mapping: {subject_id: Participant ID}
+subinfo_mapping: {subject_id: Participant ID, Participant Information: Participant Information, registration_failed: Registration failed, registration_successful: Registration successful, invalid_input: "Invalid {field}"}
 window: {size: [1280, 800], units: deg, screen: 0, bg_color: white, fullscreen: false, monitor_width_cm: 35.5, monitor_distance_cm: 57}
 task:
   task_name: Gaze Cueing Task
-  save_path: ./outputs/web
+  save_path: ./outputs/human
   language: English
   total_blocks: 2
   total_trials: 54
@@ -31,5 +31,6 @@ stimuli:
   good_bye: {type: text, font: Arial, text: "Task complete\n\nOverall accuracy: {accuracy}\nT accuracy: {t_accuracy}\nL accuracy: {l_accuracy}\nCueing effect at 100 ms: {effect100} ms\nCueing effect at 300 ms: {effect300} ms\nCueing effect at 700 ms: {effect700} ms\n\nPress SPACE to exit.", color: black, height: 0.58, wrapWidth: 25, pos: [0, 0]}
 triggers:
   map: {experiment_start: 1, block_start: 10, fixation: 20, face_preview: 21, gaze_left_100: 30, gaze_right_100: 31, gaze_left_300: 32, gaze_right_300: 33, gaze_left_700: 34, gaze_right_700: 35, target_congruent_left: 40, target_congruent_right: 41, target_incongruent_left: 42, target_incongruent_right: 43, response_t: 50, response_l: 51, timeout: 52, feedback: 60, block_end: 90, experiment_end: 99}
-  driver: {type: browser_event}
+  driver: {type: mock, print_codes: true}
+  timing: {post_delay_ms: 1}
   policy: {strict: false}

@@ -33,7 +33,10 @@ export function runTrial(
 ) {
   const { settings, stimBank } = options;
   const triggers = triggerMap(settings);
-  Object.entries({ ...plan, phase: "target" }).forEach(([key, value]) =>
+  const keys = settings.key_list as string[];
+  const keyCodes = { [keys[0]]: triggers.response_t, [keys[1]]: triggers.response_l };
+  Object.entries({ ...plan, phase: "target", block_idx: plan.is_practice ? -1 : 0,
+    subject_id: settings.subject_id, run_mode: settings.preview_mode === "demo" ? "demo" : "human" }).forEach(([key, value]) =>
     trial.setTrialState(key, value)
   );
 
@@ -61,7 +64,7 @@ export function runTrial(
   fixation.show({
     duration: fixationDuration,
     onset_trigger: triggers.fixation
-  });
+  }).to_dict();
 
   const previewDuration = duration(settings, "face_preview_duration", 0.9);
   const preview = trial
@@ -71,7 +74,7 @@ export function runTrial(
   preview.show({
     duration: previewDuration,
     onset_trigger: triggers.face_preview
-  });
+  }).to_dict();
 
   const faceName = `face_${plan.gaze_direction}`;
   const cueDuration = plan.soa_ms / 1000;
@@ -80,7 +83,7 @@ export function runTrial(
   cue.show({
     duration: cueDuration,
     onset_trigger: triggers[`gaze_${plan.gaze_direction}_${plan.soa_ms}`]
-  });
+  }).to_dict();
 
   const responseWindow = duration(settings, "response_window", 3.8);
   const target = trial
@@ -96,22 +99,22 @@ export function runTrial(
     target,
     "target",
     responseWindow,
-    ["h", "space"],
+    keys,
     `target_${plan.target_letter}_${plan.target_side}`
   );
   target.captureResponse({
-    keys: ["h", "space"],
+    keys: keys,
     correct_keys: [plan.correct_key],
     duration: responseWindow,
     onset_trigger:
       triggers[`target_${plan.validity}_${plan.target_side}`],
-    response_trigger: {
-      h: triggers.response_t,
-      space: triggers.response_l
-    },
+    response_trigger: keyCodes,
     timeout_trigger: triggers.timeout,
     terminate_on_response: true
-  });
+  }).set_state({
+    response_trigger: (s: TrialSnapshot) => keyCodes[String(targetResponse(s))] ?? null,
+    timeout_trigger: (s: TrialSnapshot) => targetResponse(s) ? null : triggers.timeout
+  }).to_dict();
 
   const feedbackDuration = duration(settings, "feedback_duration", 0.675);
   const feedback = trial.unit("feedback").addStim((snapshot) => {
@@ -126,11 +129,15 @@ export function runTrial(
   feedback.show({
     duration: feedbackDuration,
     onset_trigger: triggers.feedback
-  });
+  }).to_dict();
 
   trial.finalize((snapshot, _runtime, helpers) => {
     const response = targetResponse(snapshot);
     const correct = response === plan.correct_key;
+    const cueTime = snapshot.units.gaze_cue?.onset_time_monotonic_s;
+    const targetTime = snapshot.units.target?.onset_time_monotonic_s;
+    helpers.setTrialState("soa_observed_ms", typeof targetTime === "number" && typeof cueTime === "number"
+      ? (targetTime - cueTime) * 1000 : null);
     helpers.setTrialState("response_key", response ?? "");
     helpers.setTrialState("response_rt", snapshot.units.target?.rt ?? null);
     helpers.setTrialState("correct", correct);

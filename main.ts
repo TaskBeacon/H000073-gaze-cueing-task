@@ -54,7 +54,7 @@ function waitScreen(
     stim_id: stimId
   });
   unit.waitAndContinue({ keys: ["space"] });
-  return trial.build();
+  return trial.excludeFromReduced().build();
 }
 
 function compileTrial(
@@ -73,12 +73,13 @@ function compileTrial(
   return trial.build();
 }
 
-function buildTrials(settings: Settings, stimBank: StimBank) {
+export function buildTrials(settings: TaskSettings, stimBank: StimBank) {
   reset_trial_counter();
   const seed = Number(settings.random_seed ?? 73073);
-  const practice = plans({ practice: true, seed });
+  const keys = settings.key_list as string[];
+  const practice = plans({ practice: true, seed, keys });
   const scored = plans({
-    practice: false,
+    practice: false, keys,
     seed,
     repetitionsPerCell: Number(settings.scored_repetitions_per_cell ?? 2),
     compactScored: Boolean(settings.compact_scored)
@@ -94,14 +95,15 @@ function buildTrials(settings: Settings, stimBank: StimBank) {
   trials.push(
     waitScreen(stimBank, "good_bye", "good_bye", 9999, (rows) => {
       const result = summary(rows);
+      const effect = (value: number | null) => value == null ? "N/A" : value.toFixed(0);
       const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
       return {
         accuracy: percent(result.accuracy),
         t_accuracy: percent(result.letter_t_accuracy),
         l_accuracy: percent(result.letter_l_accuracy),
-        effect100: result.cueing_effect_100_ms.toFixed(0),
-        effect300: result.cueing_effect_300_ms.toFixed(0),
-        effect700: result.cueing_effect_700_ms.toFixed(0)
+        effect100: effect(result.cueing_effect_100_ms),
+        effect300: effect(result.cueing_effect_300_ms),
+        effect700: effect(result.cueing_effect_700_ms)
       };
     })
   );

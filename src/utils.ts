@@ -1,3 +1,4 @@
+import { PythonRandom } from "psyflow-web";
 import type { ReducedTrialRow } from "psyflow-web";
 
 export type Validity = "congruent" | "incongruent";
@@ -13,7 +14,7 @@ export interface TrialPlan {
   target_side: Side;
   gaze_direction: Side;
   target_letter: TargetLetter;
-  correct_key: "h" | "space";
+  correct_key: string;
   target_x: -6 | 6;
   is_practice: boolean;
   trial_index_in_block: number;
@@ -37,33 +38,13 @@ function record(
     target_side: targetSide,
     gaze_direction: gazeDirection,
     target_letter: targetLetter,
-    correct_key: targetLetter === "T" ? ("h" as const) : ("space" as const),
     target_x: targetSide === "left" ? (-6 as const) : (6 as const)
   };
 }
 
-function seededShuffle<T>(items: T[], seed: number): T[] {
-  let state = seed >>> 0;
-  const random = () => {
-    state += 0x6d2b79f5;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [
-      shuffled[swapIndex],
-      shuffled[index]
-    ];
-  }
-  return shuffled;
-}
-
 export function plans(options: {
   practice: boolean;
+  keys?: string[];
   seed: number;
   repetitionsPerCell?: number;
   compactScored?: boolean;
@@ -95,13 +76,13 @@ export function plans(options: {
           )
         )
       );
-  return seededShuffle(
-    records,
-    options.seed + (options.practice ? 1 : 100)
-  ).map((item, index) => {
+  const keys = options.keys ?? ["h", "space"];
+  if (keys.length !== 2 || keys[0] === keys[1]) throw new Error("Expected two distinct keys for T and L");
+  return new PythonRandom(options.seed + (options.practice ? 1 : 100)).shuffle(records).map((item, index) => {
     const condition = `${item.validity}_soa${item.soa_ms}`;
     return {
       ...item,
+      correct_key: keys[item.target_letter === "T" ? 0 : 1],
       condition,
       condition_id: condition,
       is_practice: options.practice,
@@ -114,21 +95,21 @@ const truthy = (value: unknown) =>
   value === true || String(value).toLowerCase() === "true";
 
 export function summary(rows: ReducedTrialRow[]) {
-  const scored = rows.filter((row) => !truthy(row.is_practice));
+  const scored = rows.filter((row) => ["T", "L"].includes(String(row.target_letter)) && !truthy(row.is_practice));
   const accuracy = (items: ReducedTrialRow[]) =>
     items.length
       ? items.filter((item) => truthy(item.correct)).length / items.length
       : 0;
   const meanCorrectRt = (items: ReducedTrialRow[]) => {
     const values = items
-      .filter((item) => truthy(item.correct))
+      .filter((item) => truthy(item.correct) && item.response_rt != null && item.response_rt !== "")
       .map((item) => Number(item.response_rt))
       .filter(Number.isFinite);
     return values.length
       ? values.reduce((total, value) => total + value, 0) / values.length
-      : 0;
+      : null;
   };
-  const result: Record<string, number> = {
+  const result = {
     accuracy: accuracy(scored),
     letter_t_accuracy: accuracy(
       scored.filter((row) => row.target_letter === "T")
@@ -137,12 +118,13 @@ export function summary(rows: ReducedTrialRow[]) {
       scored.filter((row) => row.target_letter === "L")
     )
   };
+  const effects: Record<string, number | null> = {};
   ([100, 300, 700] as SoaMs[]).forEach((soaMs) => {
     const atSoa = scored.filter((row) => Number(row.soa_ms) === soaMs);
     const congruent = atSoa.filter((row) => row.validity === "congruent");
     const incongruent = atSoa.filter((row) => row.validity === "incongruent");
-    result[`cueing_effect_${soaMs}_ms`] =
-      (meanCorrectRt(incongruent) - meanCorrectRt(congruent)) * 1000;
+    const inc = meanCorrectRt(incongruent), con = meanCorrectRt(congruent);
+    effects[`cueing_effect_${soaMs}_ms`] = inc == null || con == null ? null : (inc - con) * 1000;
   });
-  return result;
+  return Object.assign(result, effects);
 }
