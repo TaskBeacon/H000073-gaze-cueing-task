@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
-  ExecutionRecorder, parsePsyflowConfig, resolveValue, StimBank, TaskSettings, type RawStageRow
+  ExecutionRecorder, resolveValue, StimBank, TaskSettings, type RawStageRow
 } from "psyflow-web";
 import config from "../config/config.yaml?raw";
-import { buildTrials } from "../main";
+import { buildTrials, parseTaskConfig } from "../main";
 
 function simulate(succeed: boolean) {
-  const parsed = parsePsyflowConfig(config, import.meta.url);
+  const parsed = parseTaskConfig(config);
   const settings = TaskSettings.from_dict(parsed.task_config);
   settings.add_subinfo({subject_id: 999, preview_mode: "demo"});
   settings.triggers = parsed.trigger_config;
@@ -39,6 +39,16 @@ function simulate(succeed: boolean) {
 import { summary } from "../src/utils";
 
 describe("gaze cueing", () => {
+  it("resolves a distinct bundled image for every gaze direction", () => {
+    const { stim_config } = parseTaskConfig(config);
+    const urls = ["face_blank", "face_left", "face_right"].map(id => {
+      const face = stim_config[id];
+      if (face.type !== "image") throw new Error(id);
+      return new URL(face.image).href;
+    });
+    expect(new Set(urls).size).toBe(3);
+    expect(() => parseTaskConfig(config.replace("face_left:", "unused_face:"))).toThrow("face_left");
+  });
   it("retains only trial rows in the seeded desktop order", () => {
     const rows = simulate(true);
     expect(rows).toHaveLength(54);

@@ -22,7 +22,23 @@ async function loadTask() {
     new URL("./config/config.yaml", import.meta.url)
   );
   if (!response.ok) throw new Error("Failed to load gaze cueing config");
-  return parsePsyflowConfig(await response.text(), import.meta.url);
+  return parseTaskConfig(await response.text());
+}
+
+export function parseTaskConfig(yaml: string) {
+  const parsed = parsePsyflowConfig(yaml, import.meta.url);
+  // A relative path inside YAML alone is invisible to the production bundler.
+  const faces = {
+    face_blank: new URL("./assets/face_blank.png", import.meta.url).href,
+    face_left: new URL("./assets/face_left.png", import.meta.url).href,
+    face_right: new URL("./assets/face_right.png", import.meta.url).href
+  };
+  for (const [id, url] of Object.entries(faces)) {
+    const spec = parsed.stim_config[id];
+    if (spec?.type !== "image") throw new Error("Missing gaze image: " + id);
+    spec.image = url;
+  }
+  return parsed;
 }
 
 function waitScreen(
